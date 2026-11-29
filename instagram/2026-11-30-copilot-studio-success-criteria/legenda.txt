@@ -1,0 +1,17 @@
+Agora dá para saber se o seu agente fez um bom trabalho, não só se o workflow rodou.
+
+O Copilot Studio lançou Success criteria (preview) para agentes dentro de workflows. Você descreve o resultado esperado e, ao final de cada execução, a IA marca cada critério como Passed, Failed ou Not measurable, com o motivo.
+
+Testei com um agente que responde clientes sobre pedidos. Coloquei três critérios, entre eles "a resposta tem quatro linhas ou menos". Na primeira execução: Failed. O workflow rodou sem erro, mas a resposta tinha umas sete linhas, e a IA explicou exatamente isso.
+
+Ajustei as instruções, rodei de novo e veio 3 de 3. No Monitor, o card Agent success mostra a taxa de acerto dos últimos 7, 14 ou 28 dias.
+
+O detalhe que mais gostei: a taxa só conta as execuções em que todos os critérios passaram. Não é média, é régua alta.
+
+O porém: por enquanto funciona só com agentes inline, criados dentro do workflow, e em ambientes early release.
+
+Dica prática: escreva critérios verificáveis. "Quatro linhas ou menos" funciona. "Seja conciso" não.
+
+Comenta CRITERIOS que eu te mando o link no direct 👇
+
+Siga o @renatoromaos para mais conteúdos
