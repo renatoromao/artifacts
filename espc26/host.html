@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ESPC26 Raffle Host</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#001C34">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  body{overflow:hidden;height:100vh;display:flex;flex-direction:column}
+  .bar .status{display:flex;align-items:center;gap:8px;padding:0 18px;color:var(--muted);font-size:14px}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--yellow)}
+  .dot.ok{background:var(--lime)} .dot.bad{background:var(--red)}
+  .wrap{flex:1;display:grid;grid-template-columns:minmax(340px,36%) 1fr;gap:22px;padding:22px;min-height:0}
+  .left{display:flex;flex-direction:column;gap:18px;min-height:0}
+  .qrcard{padding:22px;text-align:center;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
+  .qrcard h2{margin:0 0 4px;font-size:30px;font-weight:800;line-height:1.05}
+  .qrcard h2 span{color:var(--cyan)}
+  .qrcard .sub{color:var(--ice);margin:0 0 14px;font-size:17px}
+  .qr{background:#fff;border-radius:16px;padding:10px;width:min(100%,42vh);aspect-ratio:1}
+  .qr img{width:100%;height:100%;display:block}
+  .url{margin-top:12px;font-size:17px;color:var(--cyan);font-weight:600;word-break:break-all}
+  .prizes{display:flex;gap:12px;margin-top:14px;justify-content:center;flex-wrap:wrap}
+  .prizes .p{background:rgba(0,23,43,.75);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:600;font-size:15px}
+  .counter{padding:16px 22px;display:flex;align-items:center;gap:16px}
+  .counter .n{font-size:58px;font-weight:800;color:var(--cyan);line-height:1}
+  .counter .l{font-size:18px;color:var(--ice);line-height:1.2}
+  .counter .drawbtn{margin-left:auto;width:auto;padding:16px 26px;font-size:20px;border-radius:14px}
+  .right{display:flex;flex-direction:column;min-height:0}
+  .tabs{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+  .tab{background:transparent;border:1px solid var(--line);color:var(--ice);border-radius:999px;padding:8px 16px;font:600 15px 'Barlow';cursor:pointer}
+  .tab.on{background:var(--cyan);border-color:var(--cyan);color:var(--navy)}
+  .tabs .sp{flex:1}
+  .icon{background:transparent;border:1px solid var(--line);color:var(--ice);border-radius:10px;padding:8px 12px;font:600 14px 'Barlow';cursor:pointer}
+  .icon:hover{border-color:var(--cyan);color:var(--cyan)}
+  .feed{flex:1;overflow:auto;padding-right:6px;min-height:0}
+  .q{padding:16px 18px;margin-bottom:10px;display:flex;gap:14px;align-items:flex-start;cursor:pointer;transition:border-color .2s,opacity .2s}
+  .q:hover{border-color:var(--cyan)}
+  .q .who{font-size:14px;color:var(--cyan);font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+  .q .txt{font-size:21px;line-height:1.3;margin-top:4px}
+  .q.read{opacity:.42}
+  .q .chk{margin-left:auto;flex:none;width:28px;height:28px;border-radius:8px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--navy)}
+  .q.read .chk{background:var(--lime);border-color:var(--lime)}
+  .empty{color:var(--muted);text-align:center;padding:60px 20px;font-size:18px}
+  .person{display:flex;align-items:center;padding:10px 14px;margin-bottom:8px;font-size:18px}
+  .person small{color:var(--muted);margin-left:10px}
+  .person .rm{margin-left:auto}
+  .addrow{display:flex;gap:8px;margin-bottom:10px}
+  .addrow input{flex:1}.addrow .btn{width:auto}
+  /* settings */
+  .modal{position:fixed;inset:0;background:rgba(0,10,20,.7);display:none;align-items:center;justify-content:center;z-index:20}
+  .modal.on{display:flex}
+  .panel{width:min(520px,92vw);padding:24px}
+  .panel h3{margin:0 0 12px;font-size:24px}
+  .sw{display:flex;align-items:center;gap:12px;margin:14px 0;font-size:17px}
+  .sw input[type=checkbox]{width:22px;height:22px;accent-color:var(--cyan)}
+  .sw input[type=number]{width:90px;background:#00172B;border:1px solid var(--line);border-radius:8px;color:#fff;font:600 17px 'Barlow';padding:8px}
+  .panel .btns{display:flex;gap:10px;margin-top:18px}
+  .danger{color:var(--red);border-color:var(--red)}
+  /* draw stage */
+  .stage{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;background:var(--navy) url('bg.jpg') center/cover;text-align:center;padding:30px}
+  .stage.on{display:flex}
+  .stage .kicker{font-size:22px;letter-spacing:4px;color:var(--cyan);font-weight:700;text-transform:uppercase}
+  .stage .prizeName{font-size:44px;font-weight:800;margin:8px 0 26px}
+  .stage .roll{font-size:min(9vw,110px);font-weight:800;line-height:1.05;min-height:1.2em;color:#fff;max-width:92vw}
+  .stage .roll.win{color:var(--cyan);text-shadow:0 0 40px rgba(0,184,231,.6);animation:pop .5s ease}
+  @keyframes pop{0%{transform:scale(.7)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+  .stage .actions{display:flex;gap:12px;margin-top:34px}
+  .stage .actions .btn{width:auto;padding:16px 26px;font-size:19px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;width:min(1300px,94vw);max-height:56vh;overflow:auto;margin-top:6px}
+  .grid div{background:rgba(10,44,72,.92);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:18px;font-weight:600;animation:fadein .35s ease both}
+  @keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .confetti{position:fixed;inset:0;pointer-events:none;z-index:31}
+  .summary{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);color:var(--muted);font-size:15px}
+</style>
+</head>
+<body>
+<header class="bar">
+  <img class="badge" src="espc-badge.png" alt="ESPC Microsoft 365 and AI">
+  <div class="city">Amsterdam<b>26</b></div>
+  <div class="status"><span class="dot" id="dot"></span><span id="conn">Connecting…</span></div>
+  <div class="tag">#ESPC26</div>
+</header>
+
+<div class="wrap">
+  <section class="left">
+    <div class="card qrcard">
+      <h2>Scan to join the raffle <span>&amp; ask a question</span></h2>
+      <p class="sub">From Data to AI: Copilot Studio + Fabric Data Agents</p>
+      <div class="qr"><img src="qr.png" alt="QR code to the raffle page"></div>
+      <div class="url" id="url"></div>
+      <div class="prizes" id="prizes"></div>
+    </div>
+    <div class="card counter">
+      <div class="n" id="count">0</div>
+      <div class="l">people in<br>the raffle</div>
+      <button class="btn drawbtn" id="drawBtn">🎁 Draw prizes</button>
+    </div>
+  </section>
+
+  <section class="right">
+    <div class="tabs">
+      <button class="tab on" id="tabQ">Questions <span id="qCount">0</span></button>
+      <button class="tab" id="tabP">Participants <span id="pCount">0</span></button>
+      <span class="sp"></span>
+      <button class="icon" id="hideRead">Hide answered</button>
+      <button class="icon" id="settingsBtn">⚙ Settings</button>
+    </div>
+    <div class="feed" id="feed"></div>
+  </section>
+</div>
+
+<div class="modal" id="settings">
+  <div class="card panel">
+    <h3>Raffle settings</h3>
+    <label class="sw"><input type="checkbox" id="kcOn"> Also raffle keychains</label>
+    <label class="sw">Number of keychains <input type="number" id="kcNum" min="1" max="500"></label>
+    <p class="muted" style="font-size:14px">Turn keychains off to hand them out directly: they disappear from this screen and only the mug is drawn.</p>
+    <div class="btns">
+      <button class="btn" id="saveSet">Done</button>
+      <button class="btn ghost danger" id="resetBtn">Start fresh</button>
+    </div>
+    <p class="muted" style="font-size:13px;margin-top:14px">“Start fresh” hides every entry received so far (use it after testing). Data stays only in this browser and in the message relay for 12 hours.</p>
+  </div>
+</div>
+
+<div class="stage" id="stage">
+  <div class="kicker" id="stKick">Live draw</div>
+  <div class="prizeName" id="stPrize"></div>
+  <div class="roll" id="roll"></div>
+  <div class="grid" id="grid" hidden></div>
+  <div class="actions" id="stActions"></div>
+  <div class="summary" id="stSummary"></div>
+</div>
+<canvas class="confetti" id="confetti"></canvas>
+
+<script src="common.js"></script>
+<script>
+(function(){
+  const R = window.RAFFLE;
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+    set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  };
+  const S = store.get('espc26_host', null) || {
+    seen: {}, entries: {}, questions: [], removed: {}, read: {},
+    cutoff: 0, kcOn: true, kcNum: 70, hideRead: false, winners: { mug: null, absent: [], keychains: [] }
+  };
+  const save = () => store.set('espc26_host', S);
+  const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const full = e => e.f + ' ' + e.l;
+  let tab = 'q';
+
+  $('url').textContent = R.shortUrl;
+
+  // ---------- incoming messages ----------
+  function ingest(msg){
+    if(!msg || msg.event !== 'message' || S.seen[msg.id]) return false;
+    S.seen[msg.id] = 1;
+    if(msg.time * 1000 < S.cutoff) return true;
+    let p; try{ p = JSON.parse(msg.message); }catch(e){ return true; }
+    if(!p || !p.d || !p.f || !p.l) return true;
+    const f = String(p.f).slice(0, 40), l = String(p.l).slice(0, 40);
+    const prev = S.entries[p.d];
+    if(!prev || p.t === 'entry') S.entries[p.d] = { d: p.d, f, l, ts: msg.time };
+    if(p.q) S.questions.push({ id: msg.id, d: p.d, name: f + ' ' + l, q: String(p.q).slice(0, 300), ts: msg.time });
+    return true;
+  }
+  function batch(msgs){
+    let changed = false;
+    msgs.forEach(m => { if(ingest(m)) changed = true; });
+    if(changed){ save(); render(); }
+  }
+  function setConn(state, text){ $('dot').className = 'dot ' + state; $('conn').textContent = text; }
+
+  async function poll(){
+    try{
+      const r = await fetch(R.server + '/' + R.topic + '/json?poll=1&since=all');
+      const t = await r.text();
+      batch(t.split('\n').filter(Boolean).map(x => { try{ return JSON.parse(x); }catch(e){ return null; } }));
+      if(!es || es.readyState !== 1) setConn('ok', 'Live');
+    }catch(e){ if(!es || es.readyState !== 1) setConn('bad', 'Offline – retrying'); }
+  }
+  let es = null;
+  function connect(){
+    try{
+      es = new EventSource(R.server + '/' + R.topic + '/sse?since=all');
+      es.onopen = () => setConn('ok', 'Live');
+      es.onmessage = ev => { try{ batch([JSON.parse(ev.data)]); }catch(e){} };
+      es.onerror = () => setConn('', 'Reconnecting…');
+    }catch(e){ setConn('bad', 'Live updates unavailable'); }
+  }
+  connect(); poll();
+  setInterval(poll, 30000);
+
+  // ---------- participants ----------
+  function participants(){
+    const byName = {};
+    Object.values(S.entries).forEach(e => {
+      if(S.removed[e.d]) return;
+      const k = norm(full(e));
+      if(!k || byName[k]) return;
+      byName[k] = e;
+    });
+    return Object.values(byName).sort((a, b) => a.ts - b.ts);
+  }
+
+  // ---------- render ----------
+  function render(){
+    const people = participants();
+    $('count').textContent = people.length;
+    $('pCount').textContent = people.length;
+    const qs = S.questions.filter(q => !S.removed[q.d]);
+    $('qCount').textContent = qs.length;
+    $('tabQ').classList.toggle('on', tab === 'q');
+    $('tabP').classList.toggle('on', tab === 'p');
+    $('hideRead').hidden = tab !== 'q';
+    $('hideRead').textContent = S.hideRead ? 'Show answered' : 'Hide answered';
+    const pz = $('prizes'); pz.textContent = '';
+    const add = t => { const d = document.createElement('div'); d.className = 'p'; d.textContent = t; pz.appendChild(d); };
+    add('☕ Microsoft Build mug');
+    if(S.kcOn) add('🇧🇷 ' + S.kcNum + ' keychains from Brazil');
+
+    const feed = $('feed'); feed.textContent = '';
+    if(tab === 'q'){
+      const list = qs.filter(q => !(S.hideRead && S.read[q.id])).slice().reverse();
+      if(!list.length){ const e = document.createElement('div'); e.className = 'empty'; e.textContent = qs.length ? 'All questions answered 🎉' : 'Questions will appear here as people send them.'; feed.appendChild(e); }
+      list.forEach(q => {
+        const c = document.createElement('div'); c.className = 'card q' + (S.read[q.id] ? ' read' : '');
+        const b = document.createElement('div');
+        const w = document.createElement('div'); w.className = 'who'; w.textContent = q.name;
+        const t = document.createElement('div'); t.className = 'txt'; t.textContent = q.q;
+        b.appendChild(w); b.appendChild(t);
+        const k = document.createElement('div'); k.className = 'chk'; k.textContent = S.read[q.id] ? '✓' : '';
+        c.appendChild(b); c.appendChild(k);
+        c.onclick = () => { if(S.read[q.id]) delete S.read[q.id]; else S.read[q.id] = 1; save(); render(); };
+        feed.appendChild(c);
+      });
+    }else{
+      const row = document.createElement('div'); row.className = 'addrow';
+      const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = 'Add a name manually (first and last name)'; inp.maxLength = 80;
+      const btn = document.createElement('button'); btn.className = 'btn'; btn.textContent = 'Add';
+      btn.onclick = () => {
+        const v = inp.value.replace(/\s+/g, ' ').trim(); if(!v) return;
+        const parts = v.split(' '); const f = parts.shift(); const l = parts.join(' ') || '·';
+        const id = 'manual-' + Date.now();
+        S.entries[id] = { d: id, f, l, ts: Date.now() / 1000 }; save(); render();
+      };
+      row.appendChild(inp); row.appendChild(btn); feed.appendChild(row);
+      if(!people.length){ const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'Nobody yet. Ask the room to scan the QR code!'; feed.appendChild(e); }
+      people.slice().reverse().forEach(p => {
+        const c = document.createElement('div'); c.className = 'card person';
+        const n = document.createElement('span'); n.textContent = full(p);
+        const rm = document.createElement('button'); rm.className = 'icon rm'; rm.textContent = 'Remove';
+        rm.onclick = () => { S.removed[p.d] = 1; save(); render(); };
+        c.appendChild(n); c.appendChild(rm); feed.appendChild(c);
+      });
+    }
+  }
+
+  $('tabQ').onclick = () => { tab = 'q'; render(); };
+  $('tabP').onclick = () => { tab = 'p'; render(); };
+  $('hideRead').onclick = () => { S.hideRead = !S.hideRead; save(); render(); };
+
+  // ---------- settings ----------
+  $('settingsBtn').onclick = () => { $('kcOn').checked = S.kcOn; $('kcNum').value = S.kcNum; $('settings').classList.add('on'); };
+  $('saveSet').onclick = () => {
+    S.kcOn = $('kcOn').checked;
+    S.kcNum = Math.max(1, Math.min(500, parseInt($('kcNum').value, 10) || 70));
+    save(); render(); $('settings').classList.remove('on');
+  };
+  $('settings').onclick = e => { if(e.target === $('settings')) $('settings').classList.remove('on'); };
+  $('resetBtn').onclick = () => {
+    if(!confirm('Hide every entry and question received so far?')) return;
+    S.cutoff = Date.now(); S.entries = {}; S.questions = []; S.removed = {}; S.read = {};
+    S.winners = { mug: null, absent: [], keychains: [] };
+    save(); render(); $('settings').classList.remove('on');
+  };
+
+  // ---------- draw ----------
+  function rnd(n){ const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
+  function shuffle(arr){ const a = arr.slice(); for(let i = a.length - 1; i > 0; i--){ const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  const stage = $('stage'), roll = $('roll'), grid = $('grid'), acts = $('stActions');
+  function actions(list){
+    acts.textContent = '';
+    list.forEach(([label, fn, ghost]) => { const b = document.createElement('button'); b.className = 'btn' + (ghost ? ' ghost' : ''); b.textContent = label; b.onclick = fn; acts.appendChild(b); });
+  }
+  function closeStage(){ stage.classList.remove('on'); stopConfetti(); }
+
+  function spin(pool, done){
+    roll.classList.remove('win'); grid.hidden = true; roll.hidden = false;
+    const names = pool.map(full);
+    let i = 0, delay = 45; const t0 = performance.now();
+    (function tick(){
+      roll.textContent = names[rnd(names.length)];
+      const el = performance.now() - t0;
+      if(el < 3600){ delay = 45 + Math.pow(el / 3600, 3) * 260; setTimeout(tick, delay); }
+      else done();
+    })();
+  }
+
+  function drawMug(){
+    const people = participants().filter(p => !S.winners.absent.includes(p.d));
+    $('stKick').textContent = 'Live draw'; $('stPrize').textContent = '☕ Microsoft Build mug'; $('stSummary').textContent = people.length + ' people in the raffle';
+    stage.classList.add('on'); actions([]);
+    if(!people.length){ roll.textContent = 'Nobody in the raffle yet'; actions([['Close', closeStage, true]]); return; }
+    spin(people, () => {
+      const w = people[rnd(people.length)];
+      S.winners.mug = w.d; S.winners.keychains = []; save();
+      roll.textContent = full(w); roll.classList.add('win'); confetti();
+      const next = [];
+      if(S.kcOn) next.push(['🇧🇷 Draw keychains', drawKeychains]);
+      next.push(['Not in the room? Draw again', () => { S.winners.absent.push(w.d); save(); stopConfetti(); drawMug(); }, true]);
+      next.push(['Close', closeStage, true]);
+      actions(next);
+    });
+  }
+
+  function drawKeychains(){
+    stopConfetti();
+    const pool = participants().filter(p => p.d !== S.winners.mug);
+    $('stKick').textContent = 'Live draw'; $('stPrize').textContent = '🇧🇷 Keychains from Brazil';
+    actions([]);
+    if(!pool.length){ roll.hidden = false; grid.hidden = true; roll.textContent = 'No one else in the raffle'; actions([['Close', closeStage, true]]); return; }
+    const n = Math.min(S.kcNum, pool.length);
+    const everyone = pool.length <= S.kcNum;
+    spin(pool, () => {
+      const winners = shuffle(pool).slice(0, n);
+      S.winners.keychains = winners.map(w => w.d); save();
+      roll.hidden = false; roll.classList.add('win');
+      roll.style.fontSize = 'min(6vw,64px)';
+      roll.textContent = everyone ? 'Everyone gets a keychain! 🎉' : n + ' winners';
+      grid.textContent = ''; grid.hidden = false;
+      winners.forEach((w, i) => { const d = document.createElement('div'); d.textContent = full(w); d.style.animationDelay = Math.min(i * 40, 2400) + 'ms'; grid.appendChild(d); });
+      $('stSummary').textContent = 'Come to the front to collect your keychain';
+      confetti();
+      actions([['Close', () => { roll.style.fontSize = ''; closeStage(); }, true]]);
+    });
+  }
+  $('drawBtn').onclick = () => { S.winners.absent = []; save(); drawMug(); };
+  document.addEventListener('keydown', e => { if(e.key === 'Escape'){ roll.style.fontSize = ''; closeStage(); $('settings').classList.remove('on'); } });
+
+  // ---------- confetti ----------
+  const cv = $('confetti'), cx = cv.getContext('2d'); let parts = [], raf = null;
+  function confetti(){
+    cv.width = innerWidth; cv.height = innerHeight;
+    const cols = ['#00B8E7', '#8DC63F', '#F7C400', '#FFFFFF', '#33C8F0'];
+    parts = Array.from({ length: 220 }, () => ({ x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * .5, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 4, s: 6 + Math.random() * 8, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: cols[rnd(cols.length)] }));
+    cancelAnimationFrame(raf);
+    (function f(){
+      cx.clearRect(0, 0, cv.width, cv.height);
+      let alive = 0;
+      parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.r += p.vr; if(p.y < cv.height + 20) alive++;
+        cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c; cx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); cx.restore(); });
+      if(alive) raf = requestAnimationFrame(f); else cx.clearRect(0, 0, cv.width, cv.height);
+    })();
+  }
+  function stopConfetti(){ cancelAnimationFrame(raf); cx.clearRect(0, 0, cv.width, cv.height); }
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+:root{
+  --navy:#001C34; --navy2:#062844; --card:#0A2C48; --line:#1F5480;
+  --cyan:#00B8E7; --cyan2:#33C8F0; --ice:#CFE3F5; --muted:#8FA9C2;
+  --lime:#8DC63F; --yellow:#F7C400; --white:#FFFFFF; --red:#FF6B6B;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--navy) url('bg.jpg') center/cover fixed;
+  color:var(--white);
+  font-family:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+a{color:var(--cyan)}
+button{font-family:inherit}
+.bar{
+  display:flex;align-items:stretch;background:rgba(0,20,38,.92);
+  border-bottom:1px solid var(--line);height:64px;
+}
+.bar .badge{height:64px;width:auto;display:block}
+.bar .city{display:flex;align-items:center;padding:0 18px;font-size:28px;font-weight:500;letter-spacing:-.5px}
+.bar .city b{color:var(--cyan);font-weight:600}
+.bar .tag{margin-left:auto;display:flex;align-items:center;padding:0 18px;color:var(--cyan);font-size:22px;letter-spacing:2px;font-weight:300}
+.pill{display:inline-block;border:1px solid var(--cyan);color:var(--cyan);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
+.card{background:rgba(10,44,72,.92);border:1px solid var(--line);border-radius:18px}
+.btn{
+  appearance:none;border:0;border-radius:12px;background:var(--cyan);color:var(--navy);
+  font:700 18px 'Barlow',sans-serif;padding:14px 20px;cursor:pointer;width:100%;
+  transition:transform .1s,background .2s;
+}
+.btn:hover{background:var(--cyan2)}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.ghost{background:transparent;color:var(--cyan);border:1px solid var(--cyan)}
+label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px;color:var(--ice)}
+input[type=text],textarea{
+  width:100%;background:#00172B;border:1px solid var(--line);border-radius:10px;color:var(--white);
+  font:400 17px 'Barlow',sans-serif;padding:12px 14px;outline:none;
+}
+input[type=text]:focus,textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,184,231,.25)}
+textarea{resize:vertical;min-height:96px}
+.muted{color:var(--muted)}
+.dots{position:fixed;pointer-events:none;border-radius:50%}
+@media (max-width:520px){
+  .bar{height:52px}.bar .badge{height:52px}
+  .bar .city{font-size:22px;padding:0 12px}
+  .bar .tag{font-size:15px;padding:0 12px;letter-spacing:1px}
+}
