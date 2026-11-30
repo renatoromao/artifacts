@@ -157,19 +157,43 @@
   let tab = 'q';
 
   $('url').textContent = R.shortUrl;
+  const hk = (location.hash.match(/k=([^&]+)/) || [])[1];
+  if(hk){ store.set('espc26_hostkey', hk); history.replaceState(null, '', location.pathname); }
+  const HOST_KEY = store.get('espc26_hostkey', '');
+  S.gasLast = S.gasLast || 1;
+  let gasOk = false;
+  async function pollGas(){
+    if(!R.gas || !HOST_KEY) return;
+    try{
+      const r = await fetch(R.gas + '?k=' + encodeURIComponent(HOST_KEY) + '&since=' + S.gasLast);
+      const j = await r.json();
+      if(!j.ok) throw new Error(j.error || 'error');
+      let changed = false;
+      (j.rows || []).forEach(row => { if(addPayload(row, 'gas:' + row.id, row.ts / 1000)) changed = true; });
+      S.gasLast = j.last; save();
+      if(changed) render();
+      gasOk = true; setConn('ok', 'Live');
+    }catch(e){ gasOk = false; setConn('bad', HOST_KEY ? 'Sheet offline – retrying' : 'Missing host key'); }
+  }
 
   // ---------- incoming messages ----------
+  function addPayload(p, key, timeSec){
+    if(!p || !p.d || !p.f || !p.l) return false;
+    const k = 'p:' + (p.id || key);
+    if(S.seen[k]) return false;
+    S.seen[k] = 1;
+    if(timeSec * 1000 < S.cutoff) return false;
+    const f = String(p.f).slice(0, 40), l = String(p.l).slice(0, 40);
+    const prev = S.entries[p.d];
+    if(!prev || p.t === 'entry') S.entries[p.d] = { d: p.d, f, l, ts: timeSec };
+    if(p.q) S.questions.push({ id: k, d: p.d, name: f + ' ' + l, q: String(p.q).slice(0, 300), ts: timeSec });
+    return true;
+  }
   function ingest(msg){
     if(!msg || msg.event !== 'message' || S.seen[msg.id]) return false;
     S.seen[msg.id] = 1;
-    if(msg.time * 1000 < S.cutoff) return true;
-    let p; try{ p = JSON.parse(msg.message); }catch(e){ return true; }
-    if(!p || !p.d || !p.f || !p.l) return true;
-    const f = String(p.f).slice(0, 40), l = String(p.l).slice(0, 40);
-    const prev = S.entries[p.d];
-    if(!prev || p.t === 'entry') S.entries[p.d] = { d: p.d, f, l, ts: msg.time };
-    if(p.q) S.questions.push({ id: msg.id, d: p.d, name: f + ' ' + l, q: String(p.q).slice(0, 300), ts: msg.time });
-    return true;
+    let p; try{ p = JSON.parse(msg.message); }catch(e){ return false; }
+    return addPayload(p, 'ntfy:' + msg.id, msg.time);
   }
   function batch(msgs){
     let changed = false;
@@ -195,8 +219,9 @@
       es.onerror = () => setConn('', 'Reconnecting…');
     }catch(e){ setConn('bad', 'Live updates unavailable'); }
   }
-  connect(); poll();
+  connect(); poll(); pollGas();
   setInterval(poll, 30000);
+  setInterval(pollGas, 4000);
 
   // ---------- participants ----------
   function participants(){

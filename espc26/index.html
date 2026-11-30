@@ -108,20 +108,30 @@
     $('queued').classList.toggle('hidden', queue.length === 0);
   }
 
+  async function sendGas(p){
+    if(!R.gas) throw new Error('no gas');
+    const r = await fetch(R.gas, { method:'POST', body: JSON.stringify(p) });
+    const j = await r.json();
+    if(!j || !j.ok) throw new Error('gas rejected');
+  }
+  async function sendNtfy(p){
+    const r = await fetch(R.server + '/' + R.topic, { method:'POST', body: JSON.stringify(p) });
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+  }
+  let busy = false, fails = 0;
   async function deliver(){
+    if(busy) return; busy = true;
     while(queue.length){
       const p = queue[0];
-      try{
-        const r = await fetch(R.server + '/' + R.topic, { method:'POST', body: JSON.stringify(p) });
-        if(!r.ok) throw new Error('HTTP ' + r.status);
-        queue.shift(); store.set('espc26_queue', queue);
-      }catch(e){
-        render();
-        setTimeout(deliver, 4000 + Math.random() * 4000);
-        return false;
+      let ok = false;
+      try{ await sendGas(p); ok = true; }catch(e){
+        fails++;
+        if(fails >= 2){ try{ await sendNtfy(p); ok = true; }catch(e2){} }
       }
+      if(ok){ fails = 0; queue.shift(); store.set('espc26_queue', queue); }
+      else{ busy = false; render(); setTimeout(deliver, 3000 + Math.random() * 4000); return false; }
     }
-    render();
+    busy = false; render();
     return true;
   }
 
@@ -141,7 +151,7 @@
     me = { first, last }; store.set('espc26_me', me);
     if(q){ sent.push(q); store.set('espc26_sent', sent); }
     render();
-    await enqueue({ t:'entry', d:device, f:first, l:last, q:q, ts:Date.now() });
+    await enqueue({ id:(crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)), t:'entry', d:device, f:first, l:last, q:q, ts:Date.now() });
     $('go').disabled = false;
   });
 
@@ -152,7 +162,7 @@
     $('q2').value = '';
     sent.push(q); store.set('espc26_sent', sent);
     render();
-    await enqueue({ t:'question', d:device, f:me.first, l:me.last, q:q, ts:Date.now() });
+    await enqueue({ id:(crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)), t:'question', d:device, f:me.first, l:me.last, q:q, ts:Date.now() });
   });
 
   render();
