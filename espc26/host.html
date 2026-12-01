@@ -76,6 +76,7 @@
   @keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   .confetti{position:fixed;inset:0;pointer-events:none;z-index:31}
   .summary{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);color:var(--muted);font-size:15px}
+  .phones{position:fixed;bottom:18px;right:22px;color:var(--muted);font-size:14px}
 </style>
 </head>
 <body>
@@ -135,6 +136,7 @@
   <div class="grid" id="grid" hidden></div>
   <div class="actions" id="stActions"></div>
   <div class="summary" id="stSummary"></div>
+  <div class="phones" id="stPhones"></div>
 </div>
 <canvas class="confetti" id="confetti"></canvas>
 
@@ -305,7 +307,36 @@
     S.cutoff = Date.now(); S.entries = {}; S.questions = []; S.removed = {}; S.read = {};
     S.winners = { mug: null, absent: [], keychains: [] };
     save(); render(); $('settings').classList.remove('on');
+    publishResult(null);
   };
+
+  // ---------- publish the result to the phones (anonymous device ids only) ----------
+  function devicesFor(d){
+    const e = S.entries[d]; if(!e) return [];
+    const k = norm(full(e));
+    return Object.values(S.entries).filter(x => !S.removed[x.d] && norm(full(x)) === k && String(x.d).indexOf('manual-') !== 0).map(x => x.d);
+  }
+  let pubSeq = 0;
+  function phoneStatus(t){ const el = $('stPhones'); if(el) el.textContent = t; }
+  async function publishResult(phase){
+    const seq = ++pubSeq;
+    const r = phase ? {
+      id: Date.now(), ts: Date.now(), phase,
+      m: S.winners.mug ? devicesFor(S.winners.mug) : [],
+      k: [].concat.apply([], (S.winners.keychains || []).map(devicesFor))
+    } : null;
+    phoneStatus('📱 Sending result to phones…');
+    fetch(R.server + '/' + R.topic + '-result', { method: 'POST', body: JSON.stringify(r) }).catch(() => {});
+    for(let i = 0; i < 6 && seq === pubSeq; i++){
+      try{
+        const res = await fetch(R.gas, { method: 'POST', body: JSON.stringify({ t: 'result', k: HOST_KEY, r }) });
+        const j = await res.json();
+        if(j && j.ok){ if(seq === pubSeq) phoneStatus(r ? '📱 Result sent to phones ✓' : ''); return; }
+      }catch(e){}
+      await new Promise(ok => setTimeout(ok, 1500 * (i + 1)));
+    }
+    if(seq === pubSeq) phoneStatus('📱 Phones: sent through backup only');
+  }
 
   // ---------- draw ----------
   function rnd(n){ const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
@@ -338,6 +369,7 @@
       const w = people[rnd(people.length)];
       S.winners.mug = w.d; S.winners.keychains = []; save();
       roll.textContent = full(w); roll.classList.add('win'); confetti();
+      publishResult(S.kcOn ? 'mug' : 'done');
       const next = [];
       if(S.kcOn) next.push(['🇧🇷 Draw keychains', drawKeychains]);
       next.push(['Not in the room? Draw again', () => { S.winners.absent.push(w.d); save(); stopConfetti(); drawMug(); }, true]);
@@ -351,12 +383,13 @@
     const pool = participants().filter(p => p.d !== S.winners.mug);
     $('stKick').textContent = 'Live draw'; $('stPrize').textContent = '🇧🇷 Keychains from Brazil';
     actions([]);
-    if(!pool.length){ roll.hidden = false; grid.hidden = true; roll.textContent = 'No one else in the raffle'; actions([['Close', closeStage, true]]); return; }
+    if(!pool.length){ roll.hidden = false; grid.hidden = true; roll.textContent = 'No one else in the raffle'; S.winners.keychains = []; save(); publishResult('done'); actions([['Close', closeStage, true]]); return; }
     const n = Math.min(S.kcNum, pool.length);
     const everyone = pool.length <= S.kcNum;
     spin(pool, () => {
       const winners = shuffle(pool).slice(0, n);
       S.winners.keychains = winners.map(w => w.d); save();
+      publishResult('done');
       roll.hidden = false; roll.classList.add('win');
       roll.style.fontSize = 'min(6vw,64px)';
       roll.textContent = everyone ? 'Everyone gets a keychain! 🎉' : n + ' winners';

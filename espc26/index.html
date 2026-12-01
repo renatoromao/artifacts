@@ -33,6 +33,18 @@
   .hidden{display:none}
   .sent-list{text-align:left;margin:0 0 16px;padding:0;list-style:none}
   .sent-list li{background:rgba(0,23,43,.75);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:15px;color:var(--ice)}
+  .resline{margin:0 0 16px;padding:12px 14px;border-radius:12px;font-size:16px;font-weight:600;line-height:1.35}
+  .resline.win{background:rgba(0,184,231,.16);border:1px solid var(--cyan);color:#fff}
+  .resline.info{background:rgba(0,23,43,.75);border:1px solid var(--line);color:var(--ice)}
+  .res{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,12,24,.82)}
+  .res.hidden{display:none}
+  .resCard{max-width:440px;width:100%;padding:30px 22px 22px;text-align:center;background:#0A2C48}
+  .resCard .big{font-size:74px;line-height:1;animation:pop .6s ease}
+  .resCard h2{margin:14px 0 8px;font-size:30px;line-height:1.1;font-weight:800}
+  .resCard.win h2{color:var(--cyan)}
+  .resCard p{margin:0 0 20px;color:var(--ice);font-size:17px;line-height:1.4}
+  @keyframes pop{0%{transform:scale(.4)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+  .confetti{position:fixed;inset:0;pointer-events:none;z-index:41}
 </style>
 </head>
 <body>
@@ -69,7 +81,8 @@
   <section id="done" class="card done hidden">
     <div class="big">🎉</div>
     <h2 id="doneTitle">You're in!</h2>
-    <p>Stay in the room: the draw happens at the end of the session.</p>
+    <p>Stay in the room: the draw happens at the end of the session. Keep this page open: if you win, it shows up right here.</p>
+    <div class="resline hidden" id="resLine"></div>
     <ul class="sent-list" id="sentList"></ul>
     <div class="queued hidden" id="queued">Still sending… keep this page open for a few seconds.</div>
     <label for="q2">Another question?</label>
@@ -78,6 +91,16 @@
     <button class="btn ghost" id="go2" type="button">Send question</button>
   </section>
 </main>
+
+<div class="res hidden" id="res" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+  <div class="card resCard" id="resCard">
+    <div class="big" id="resIco"></div>
+    <h2 id="resTitle"></h2>
+    <p id="resText"></p>
+    <button class="btn" id="resOk" type="button">OK</button>
+  </div>
+</div>
+<canvas class="confetti" id="confetti"></canvas>
 
 <script src="common.js"></script>
 <script>
@@ -148,7 +171,7 @@
     if(!first || !last){ $('err').textContent = 'Please type your first and last name.'; return; }
     $('err').textContent = '';
     $('go').disabled = true;
-    me = { first, last }; store.set('espc26_me', me);
+    me = { first, last, ts: Date.now() }; store.set('espc26_me', me);
     if(q){ sent.push(q); store.set('espc26_sent', sent); }
     render();
     await enqueue({ id:(crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)), t:'entry', d:device, f:first, l:last, q:q, ts:Date.now() });
@@ -165,8 +188,87 @@
     await enqueue({ id:(crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)), t:'question', d:device, f:me.first, l:me.last, q:q, ts:Date.now() });
   });
 
+  // ---------- draw result on this phone ----------
+  // The host publishes only anonymous device ids per prize (no names). Each phone checks whether its own id is there.
+  const MSG = {
+    mug:  { ico: '☕', title: 'You won the Microsoft Build mug!', text: 'Come to the front now to collect it. Congratulations!', win: true },
+    kc:   { ico: '🇧🇷', title: 'You won a keychain from Brazil!', text: 'Come to the front at the end of the session to collect it. Obrigado!', win: true },
+    wait: { ico: '🤞', title: 'The mug has a winner', text: 'Not you this time, but the keychains from Brazil are next. Stay tuned!', win: false },
+    none: { ico: '💙', title: 'Not this time', text: 'Thanks for joining the raffle and for being here at ESPC26!', win: false }
+  };
+  let lastKey = store.get('espc26_reskey', '');
+  let rFails = 0, rBusy = false;
+
+  function outcome(r){
+    if(!r || !r.phase) return null;
+    if(me && me.ts && r.ts && r.ts < me.ts - 15 * 60 * 1000) return null; // ignore an older (test) draw
+    if((r.m || []).indexOf(device) >= 0) return 'mug';
+    if((r.k || []).indexOf(device) >= 0) return 'kc';
+    return r.phase === 'done' ? 'none' : 'wait';
+  }
+  function showResult(r){
+    const o = outcome(r);
+    const line = $('resLine');
+    if(!o){ line.classList.add('hidden'); return; }
+    const m = MSG[o];
+    line.className = 'resline ' + (m.win ? 'win' : 'info');
+    line.textContent = m.ico + '  ' + m.title + (m.win ? ' ' + m.text : '');
+    const key = r.id + ':' + o;
+    if(key === lastKey) return;
+    lastKey = key; store.set('espc26_reskey', key);
+    $('resIco').textContent = m.ico; $('resTitle').textContent = m.title; $('resText').textContent = m.text;
+    $('resCard').className = 'card resCard' + (m.win ? ' win' : '');
+    $('res').classList.remove('hidden');
+    if(m.win){ try{ navigator.vibrate && navigator.vibrate([250, 120, 250, 120, 400]); }catch(e){} confetti(); }
+  }
+  $('resOk').onclick = () => { $('res').classList.add('hidden'); stopConfetti(); };
+
+  async function fromGas(){
+    const r = await fetch(R.gas + '?r=1&t=' + Date.now());
+    const j = await r.json();
+    if(!j || !j.ok) throw new Error('gas');
+    return j.result || null;
+  }
+  async function fromNtfy(){
+    const r = await fetch(R.server + '/' + R.topic + '-result/json?poll=1&since=12h');
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    let last;
+    (await r.text()).split('\n').forEach(x => { try{ const m = JSON.parse(x); if(m.event === 'message') last = JSON.parse(m.message); }catch(e){} });
+    return last === undefined ? null : last;
+  }
+  async function checkResult(){
+    if(!me || rBusy || document.hidden) return;
+    rBusy = true;
+    try{
+      let r;
+      try{ r = await fromGas(); rFails = 0; }
+      catch(e){ rFails++; if(rFails >= 2){ try{ r = await fromNtfy(); }catch(e2){} } }
+      if(r !== undefined) showResult(r);
+    }finally{ rBusy = false; }
+  }
+  (function loop(){ checkResult(); setTimeout(loop, 9000 + Math.random() * 6000); })();
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) checkResult(); });
+
+  // ---------- confetti ----------
+  const cv = $('confetti'), cx = cv.getContext('2d'); let parts = [], raf = null;
+  function confetti(){
+    cv.width = innerWidth; cv.height = innerHeight;
+    const cols = ['#00B8E7', '#8DC63F', '#F7C400', '#FFFFFF', '#33C8F0'];
+    parts = Array.from({ length: 160 }, () => ({ x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * .6, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 4, s: 6 + Math.random() * 7, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: cols[Math.floor(Math.random() * cols.length)] }));
+    cancelAnimationFrame(raf);
+    (function f(){
+      cx.clearRect(0, 0, cv.width, cv.height);
+      let alive = 0;
+      parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.r += p.vr; if(p.y < cv.height + 20) alive++;
+        cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c; cx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); cx.restore(); });
+      if(alive) raf = requestAnimationFrame(f); else cx.clearRect(0, 0, cv.width, cv.height);
+    })();
+  }
+  function stopConfetti(){ cancelAnimationFrame(raf); cx.clearRect(0, 0, cv.width, cv.height); }
+
   render();
   if(queue.length) deliver();
+  if(me) checkResult();
 })();
 </script>
 </body>
