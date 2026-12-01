@@ -45,6 +45,8 @@
   .resCard p{margin:0 0 20px;color:var(--ice);font-size:17px;line-height:1.4}
   @keyframes pop{0%{transform:scale(.4)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
   .confetti{position:fixed;inset:0;pointer-events:none;z-index:41}
+  .toast{position:fixed;left:12px;right:12px;top:12px;z-index:39;max-width:536px;margin:0 auto;padding:14px 16px;border-radius:14px;background:#0A2C48;border:1px solid var(--cyan);color:#fff;font-size:16px;font-weight:600;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.45);transform:translateY(-140%);transition:transform .35s ease}
+  .toast.on{transform:none}
 </style>
 </head>
 <body>
@@ -100,6 +102,7 @@
     <button class="btn" id="resOk" type="button">OK</button>
   </div>
 </div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <canvas class="confetti" id="confetti"></canvas>
 
 <script src="common.js"></script>
@@ -213,24 +216,41 @@
     const m = MSG[o];
     line.className = 'resline ' + (m.win ? 'win' : 'info');
     line.textContent = m.ico + '  ' + m.title + (m.win ? ' ' + m.text : '');
-    const key = r.id + ':' + o;
+    // One pop-up per outcome per draw round: the mug winner is not told again when the keychains are drawn.
+    const key = (r.round || r.id) + ':' + o;
     if(key === lastKey) return;
     lastKey = key; store.set('espc26_reskey', key);
+    if(!m.win){
+      // Not a winner: no pop-up to dismiss, just a short banner. A later redraw can still pop up a win.
+      $('res').classList.add('hidden'); stopConfetti();
+      const t = $('toast'); t.textContent = m.ico + '  ' + m.title + ' · ' + m.text;
+      t.classList.remove('on'); void t.offsetWidth; t.classList.add('on');
+      clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 7000);
+      return;
+    }
+    $('toast').classList.remove('on');
     $('resIco').textContent = m.ico; $('resTitle').textContent = m.title; $('resText').textContent = m.text;
-    $('resCard').className = 'card resCard' + (m.win ? ' win' : '');
+    const card = $('resCard'); card.className = 'card resCard'; void card.offsetWidth; card.className = 'card resCard win';
     $('res').classList.remove('hidden');
-    if(m.win){ try{ navigator.vibrate && navigator.vibrate([250, 120, 250, 120, 400]); }catch(e){} confetti(); }
+    try{ navigator.vibrate && navigator.vibrate([250, 120, 250, 120, 400]); }catch(e){}
+    confetti();
   }
+  let toastT = null;
   $('resOk').onclick = () => { $('res').classList.add('hidden'); stopConfetti(); };
+  $('toast').onclick = () => $('toast').classList.remove('on');
 
+  function withTimeout(url){
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 8000);
+    return fetch(url, { signal: c.signal }).finally(() => clearTimeout(t));
+  }
   async function fromGas(){
-    const r = await fetch(R.gas + '?r=1&t=' + Date.now());
+    const r = await withTimeout(R.gas + '?r=1&t=' + Date.now());
     const j = await r.json();
     if(!j || !j.ok) throw new Error('gas');
     return j.result || null;
   }
   async function fromNtfy(){
-    const r = await fetch(R.server + '/' + R.topic + '-result/json?poll=1&since=12h');
+    const r = await withTimeout(R.server + '/' + R.topic + '-result/json?poll=1&since=12h');
     if(!r.ok) throw new Error('HTTP ' + r.status);
     let last;
     (await r.text()).split('\n').forEach(x => { try{ const m = JSON.parse(x); if(m.event === 'message') last = JSON.parse(m.message); }catch(e){} });
@@ -243,10 +263,12 @@
       let r;
       try{ r = await fromGas(); rFails = 0; }
       catch(e){ rFails++; if(rFails >= 2){ try{ r = await fromNtfy(); }catch(e2){} } }
-      if(r !== undefined) showResult(r);
+      if(r !== undefined){ live = !!(r && r.phase === 'mug'); showResult(r); }
     }finally{ rBusy = false; }
   }
-  (function loop(){ checkResult(); setTimeout(loop, 9000 + Math.random() * 6000); })();
+  // While a draw is in progress (mug drawn, keychains or a redraw still to come) check every 3-5 s, otherwise every 9-15 s.
+  let live = false;
+  (async function loop(){ try{ await checkResult(); }catch(e){} setTimeout(loop, live ? 3000 + Math.random() * 2000 : 9000 + Math.random() * 6000); })();
   document.addEventListener('visibilitychange', () => { if(!document.hidden) checkResult(); });
 
   // ---------- confetti ----------

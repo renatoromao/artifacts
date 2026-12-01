@@ -321,7 +321,7 @@
   async function publishResult(phase){
     const seq = ++pubSeq;
     const r = phase ? {
-      id: Date.now(), ts: Date.now(), phase,
+      id: Date.now(), ts: Date.now(), round: S.round || 0, phase,
       m: S.winners.mug ? devicesFor(S.winners.mug) : [],
       k: [].concat.apply([], (S.winners.keychains || []).map(devicesFor))
     } : null;
@@ -400,7 +400,7 @@
       actions([['Close', () => { roll.style.fontSize = ''; closeStage(); }, true]]);
     });
   }
-  $('drawBtn').onclick = () => { S.winners.absent = []; save(); drawMug(); };
+  $('drawBtn').onclick = () => { S.winners.absent = []; S.round = Date.now(); save(); drawMug(); };
   document.addEventListener('keydown', e => { if(e.key === 'Escape'){ roll.style.fontSize = ''; closeStage(); $('settings').classList.remove('on'); } });
 
   // ---------- confetti ----------
