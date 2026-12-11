@@ -1,0 +1,17 @@
+Sua skill do SharePoint agora vai com você de site em site.
+
+A Microsoft marcou como lançadas no roadmap as Personal skills no Copilot in SharePoint. Você descreve o fluxo em linguagem natural, o Copilot monta a skill, você revisa o rascunho e salva. Ela fica como um arquivo markdown no seu OneDrive e funciona em qualquer site do SharePoint.
+
+Se você já reescreveu o mesmo checklist de revisão em cada site, é essa parte que acaba.
+
+O detalhe que eu mais gostei: agora existe uma regra clara de onde cada skill mora. A pessoal é sua e fica no seu OneDrive. A do site pertence ao site admin, fica na biblioteca Agent Assets e funciona só naquele site. Estilo pessoal com a pessoa, regra do time com o site.
+
+O porém: portabilidade não dá acesso. A skill só atua no conteúdo que você já pode acessar, não conecta a sistemas externos e não executa código próprio. E não existe um botão separado no admin para ligar ou desligar skills, então a governança passa pelas permissões e pelas políticas que você já tem.
+
+E tem mais: também chegaram os enterprise store plugins, que juntam skills, MCP servers e outras capacidades, governados pelo admin do M365.
+
+Dica prática: comece com uma skill pessoal para o seu checklist de revisão. Quando o time precisar do mesmo, transforme em skill do site.
+
+Comenta SKILLS que eu te mando o link no direct 👇
+
+Siga o @renatoromaos para mais conteúdos
