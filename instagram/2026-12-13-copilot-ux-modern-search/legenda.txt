@@ -1,0 +1,17 @@
+Levei o PnP Modern Search para dentro do Copilot.
+
+Por anos, o PnP Modern Search foi o jeito de criar busca no SharePoint: web parts de Search Box, Results, Filters e Verticals numa página, tudo configurado no painel de propriedades. Funciona muito bem, mas as pessoas precisam ir até a página para buscar.
+
+Então eu criei o Copilot UX Modern Search, um componente que traz essa experiência para onde as pessoas já trabalham: o Microsoft 365 Copilot e o Teams.
+
+Testei no Teams com uma pergunta em inglês: "Show me TEST Word documents". Ele montou a busca e o filtro sozinho e devolveu um card com 128 documentos DOCX, direto no chat.
+
+O detalhe que eu mais gostei: o botão "See all and filter" abre a experiência completa ao lado do chat, com abas Documents, People e Sites, filtros de tipo, autor e data, visão em lista ou tabela e ordenação. Um clique no autor e os resultados caíram de 126 para 24.
+
+No M365 Copilot funciona do mesmo jeito. Em "Find TEST files from Graydon Pamela" o filtro de autor já vem aplicado.
+
+É um MVP, então ainda estou validando com usuários. Se você trabalha com busca no SharePoint, me conta o que faria falta para você.
+
+Comenta SEARCH que eu te mando o link no direct 👇
+
+Siga o @renatoromaos para mais conteúdos
